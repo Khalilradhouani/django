@@ -1,4 +1,7 @@
 from django.db import models
+from django.core.validators import FileExtensionValidator
+from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 # Create your models here.
 
@@ -25,3 +28,39 @@ class Appointment(models.Model):
         'AccountApp.Patient',
         on_delete=models.CASCADE
     )
+    prescription = models.FileField(
+        upload_to='prescriptions/',
+        blank=True,
+        validators=[FileExtensionValidator(['pdf'])])
+
+
+class Meta:
+    constraints = [
+        models.UniqueConstraint(
+            fields=['doctor', 'appointment_date'],
+            name='unique_doctor_appointment_date'
+        )
+    ]
+
+    ordering = ['appointment_date']
+
+
+def clean(self):
+    super().clean()
+
+    if self.appointment_date:
+        date_changed = self._state.adding
+
+        if not self._state.adding and self.pk:
+            old = Appointment.objects.filter(pk=self.pk).first()
+
+            if old:
+                date_changed = (
+                    old.appointment_date != self.appointment_date
+                )
+
+        if date_changed and self.appointment_date <= timezone.now():
+            raise ValidationError({
+                'appointment_date':
+                "The appointment date must be in the future."
+            })
