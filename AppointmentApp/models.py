@@ -34,33 +34,37 @@ class Appointment(models.Model):
         validators=[FileExtensionValidator(['pdf'])])
 
 
-class Meta:
-    constraints = [
-        models.UniqueConstraint(
-            fields=['doctor', 'appointment_date'],
-            name='unique_doctor_appointment_date'
-        )
-    ]
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['doctor', 'appointment_date'],
+                name='unique_doctor_appointment_date'
+            )
+        ]
 
-    ordering = ['appointment_date']
+        ordering = ['appointment_date']
+
+    def __str__(self):
+        date = timezone.localtime(self.appointment_date).strftime('%d/%m/%Y %H:%M') if self.appointment_date else '?'
+        return f"{self.patient} - Dr {self.doctor} - {date}"
 
 
-def clean(self):
-    super().clean()
+    def clean(self):
+        super().clean()
 
-    if self.appointment_date:
-        date_changed = self._state.adding
+        if self.appointment_date:
+            date_changed = self._state.adding
 
-        if not self._state.adding and self.pk:
-            old = Appointment.objects.filter(pk=self.pk).first()
+            if not self._state.adding and self.pk:
+                old = Appointment.objects.filter(pk=self.pk).first()
 
-            if old:
-                date_changed = (
-                    old.appointment_date != self.appointment_date
-                )
+                if old:
+                    date_changed = (
+                        old.appointment_date != self.appointment_date
+                    )
 
-        if date_changed and self.appointment_date <= timezone.now():
-            raise ValidationError({
-                'appointment_date':
-                "The appointment date must be in the future."
-            })
+            if date_changed and self.appointment_date <= timezone.now():
+                raise ValidationError({
+                    'appointment_date':
+                    "The appointment date must be in the future."
+                })
